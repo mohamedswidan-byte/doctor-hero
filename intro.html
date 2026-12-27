@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>DOCTOR HERO — Intro</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@600;700;900&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #000000;
+      color: #ffffff;
+      font-family: 'Cairo', sans-serif;
+      user-select: none;
+    }
+    canvas {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+    }
+    #startOverlay {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      background: rgba(0, 0, 0, 0.72);
+      z-index: 10;
+      cursor: pointer;
+      transition: opacity 0.45s ease;
+    }
+    #startOverlay.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+    .start-badge {
+      border: 1px solid #FF1E1E;
+      color: #FF1E1E;
+      padding: 6px 14px;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+    }
+    .start-title {
+      font-size: clamp(26px, 5vw, 44px);
+      font-weight: 900;
+    }
+    .start-sub {
+      font-size: 14px;
+      color: #cccccc;
+    }
+    #skipBtn {
+      position: fixed;
+      top: 18px;
+      left: 18px;
+      z-index: 20;
+      background: #0A0A0A;
+      color: #FFFFFF;
+      border: 1px solid #222222;
+      padding: 8px 14px;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    #skipBtn:active { transform: scale(0.95); border-color: #FF1E1E; }
+    #endTitle {
+      position: fixed;
+      inset: 0;
+      z-index: 15;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.45s ease;
+    }
+    #endTitle.show { opacity: 1; }
+    #endTitle h1 {
+      font-size: clamp(32px, 7vw, 68px);
+      font-weight: 900;
+      color: #FFFFFF;
+      text-shadow: 0 10px 35px rgba(0, 0, 0, 0.9);
+      padding-bottom: 12px;
+      border-bottom: 5px solid #FF1E1E;
+    }
+    #fadeOut {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      background: #000000;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.9s ease;
+    }
+    #fadeOut.active { opacity: 1; }
+  </style>
+</head>
+<body>
+  <canvas id="scene"></canvas>
+
+  <button id="skipBtn" type="button">تخطي</button>
+
+  <div id="startOverlay">
+    <div class="start-badge">DOCTOR HERO</div>
+    <div class="start-title">المس الشاشة لبدء العرض</div>
+    <div class="start-sub">برج أوزان 100 كغ • صوت ومؤثرات مباشرة</div>
+  </div>
+
+  <div id="endTitle">
+    <h1>قوّتك تبدأ هنا</h1>
+  </div>
+
+  <div id="fadeOut"></div>
+
+  <script>
+    const canvas = document.getElementById('scene');
+    const ctx = canvas.getContext('2d');
+    const startOverlay = document.getElementById('startOverlay');
+    const skipBtn = document.getElementById('skipBtn');
+    const endTitle = document.getElementById('endTitle');
+    const fadeOut = document.getElementById('fadeOut');
+
+    const TARGET_URL = 'index.html';
+    const PLATE_COUNT = 20; // 5kg -> 100kg (step 5kg)
+
+    let dpr = Math.min(window.devicePixelRatio || 1, 2);
+    let W = 0, H = 0;
+
+    function resize() {
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      W = window.innerWidth;
+      H = window.innerHeight;
+      canvas.width = Math.floor(W * dpr);
+      canvas.height = Math.floor(H * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    // Web Audio API: صوت خبطة عميقة + رنّة حديد
+    let audioCtx = null;
+    function initAudio() {
+      if (!audioCtx) {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (AudioContextClass) audioCtx = new AudioContextClass();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+    }
+
+    function playImpactSound() {
+      if (!audioCtx) return;
+      const now = audioCtx.currentTime;
+
+      // خبطة عميقة (Sub-bass thud)
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(115, now);
+      osc.frequency.exponentialRampToValueAtTime(32, now + 0.28);
+      gain.gain.setValueAtTime(0.95, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.42);
+      osc.connect(gain).connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 0.45);
+
+      // رنّة حديد معدنية
+      [820, 1340, 2180].forEach((freq, i) => {
+        const ring = audioCtx.createOscillator();
+        const rGain = audioCtx.createGain();
+        ring.type = 'triangle';
+        ring.frequency.setValueAtTime(freq, now);
+        rGain.gain.setValueAtTime(0.08 / (i + 1), now);
+        rGain.gain.exponentialRampToValueAtTime(0.0008, now + 0.55 + i * 0.12);
+        ring.connect(rGain).connect(audioCtx.destination);
+        ring.start(now);
+        ring.stop(now + 0.75);
+      });
+    }
+
+    // جسيمات غبار الطبشور والشرار
+    const particles = [];
+    function spawnImpactParticles(cx, baseY) {
+      for (let i = 0; i < 38; i++) {
+        const isSpark = i < 12;
+        particles.push({
+          x: cx + (Math.random() - 0.5) * 190,
+          y: baseY - Math.random() * 14,
+          vx: (Math.random() - 0.5) * (isSpark ? 7.5 : 4.2),
+          vy: -(Math.random() * (isSpark ? 6.5 : 3.2) + 1.2),
+          size: isSpark ? (Math.random() * 2.5 + 1.2) : (Math.random() * 8 + 4),
+          alpha: 1,
+          decay: isSpark ? (0.028 + Math.random() * 0.02) : (0.012 + Math.random() * 0.012),
+          spark: isSpark
+        });
+      }
+    }
+
+    let started = false;
+    let navigated = false;
+    let startTime = 0;
+    let impacted = false;
+    let shakeMag = 0;
+
+    function goToSite() {
+      if (navigated) return;
+      navigated = true;
+      fadeOut.classList.add('active');
+      setTimeout(() => {
+        window.location.href = TARGET_URL;
+      }, 850);
+    }
+
+    skipBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      initAudio();
+      goToSite();
+    });
+
+    startOverlay.addEventListener('click', () => {
+      if (started) return;
+      started = true;
+      initAudio();
+      startOverlay.classList.add('hidden');
+      startTime = performance.now();
+    });
+
+    function easeOutCubic(t) { return 1 - Math.pow(1 - t, 3); }
+    function easeInExpo(t) { return t === 0 ? 0 : Math.pow(2, 10 * t - 10); }
+
+    function drawStack(now) {
+      ctx.clearRect(0, 0, W, H);
+
+      // إضاءة خلفية درامية
+      const bgGrad = ctx.createRadialGradient(W * 0.5, H * 0.45, 30, W * 0.5, H * 0.5, Math.max(W, H) * 0.7);
+      bgGrad.addColorStop(0, '#1B1B1B');
+      bgGrad.addColorStop(0.55, '#070707');
+      bgGrad.addColorStop(1, '#000000');
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, W, H);
+
+      let elapsed = 0;
+      let liftProgress = 0;
+      let camZoom = 1.35;
+      let punchZoom = 0;
+
+      if (started) {
+        elapsed = (now - startTime) / 1000;
+
+        if (elapsed < 1.8) {
+          // رفع هادئ + زوم أوت
+          const t = elapsed / 1.8;
+          liftProgress = easeOutCubic(t);
+          camZoom = 1.35 - 0.35 * easeOutCubic(t);
+        } else if (elapsed < 2.28) {
+          // هبوط سريع
+          const t = (elapsed - 1.8) / 0.48;
+          liftProgress = 1 - easeInExpo(t);
+          camZoom = 1.0;
+        } else {
+          // خبطة بالقاعدة + نطة زوم + تقريب بطيء
+          liftProgress = 0;
+          if (!impacted) {
+            impacted = true;
+            shakeMag = 14;
+            playImpactSound();
+            spawnImpactParticles(W * 0.5, H * 0.78);
+          }
+          const after = elapsed - 2.28;
+          punchZoom = Math.max(0, 1 - after / 0.25) * 0.09;
+          const slowIn = Math.min(after / 2.2, 1) * 0.14;
+          camZoom = 1.0 + punchZoom + slowIn;
+
+          if (after > 0.75) endTitle.classList.add('show');
+          if (after > 2.9) goToSite();
+        }
+      }
+
+      const shakeX = shakeMag > 0.2 ? (Math.random() - 0.5) * shakeMag : 0;
+      const shakeY = shakeMag > 0.2 ? (Math.random() - 0.5) * shakeMag : 0;
+      shakeMag *= 0.88;
+
+      ctx.save();
+      ctx.translate(W * 0.5 + shakeX, H * 0.52 + shakeY);
+      ctx.scale(camZoom, camZoom);
+      ctx.translate(-W * 0.5, -H * 0.52);
+
+      const stackW = Math.min(250, W * 0.56);
+      const plateH = Math.min(18, H * 0.023);
+      const gap = 3;
+      const totalStackH = PLATE_COUNT * (plateH + gap);
+      const baseY = H * 0.79;
+      const cx = W * 0.5;
+      const leftX = cx - stackW * 0.5;
+
+      // القاعدة السفلية
+      ctx.fillStyle = '#121212';
+      ctx.fillRect(leftX - 28, baseY, stackW + 56, 22);
+      ctx.fillStyle = '#FF1E1E';
+      ctx.fillRect(leftX - 28, baseY, stackW + 56, 3);
+
+      // قضيبان توجيه كروم
+      const rodOffset = stackW * 0.32;
+      const topY = baseY - totalStackH - 95;
+      [cx - rodOffset, cx + rodOffset].forEach((rx) => {
+        const grad = ctx.createLinearGradient(rx - 5, 0, rx + 5, 0);
+        grad.addColorStop(0, '#333');
+        grad.addColorStop(0.5, '#EAEAEA');
+        grad.addColorStop(1, '#262626');
+        ctx.fillStyle = grad;
+        ctx.fillRect(rx - 4, topY, 8, totalStackH + 95);
+      });
+
+      // بكرة علوية + كيبل
+      const pulleyY = topY + 14;
+      ctx.strokeStyle = '#888';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(cx, 0);
+      ctx.lineTo(cx, pulleyY);
+      ctx.stroke();
+
+      ctx.fillStyle = '#1E1E1E';
+      ctx.beginPath();
+      ctx.arc(cx, pulleyY, 18, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = '#D4D4D4';
+      ctx.stroke();
+
+      // ارتفاع الرفع (الأوزان ترتفع للأعلى)
+      const maxLift = 135;
+      const liftOffset = liftProgress * maxLift;
+
+      // رسم 20 صفيحة حديد سوداء (5 كغ إلى 100 كغ)
+      for (let i = 0; i < PLATE_COUNT; i++) {
+        const kg = (i + 1) * 5;
+        const y = baseY - (i + 1) * (plateH + gap) - liftOffset;
+
+        ctx.fillStyle = '#0B0B0B';
+        ctx.fillRect(leftX, y, stackW, plateH);
+
+        // حافة معدنية لامعة
+        ctx.strokeStyle = '#6A6A6A';
+        ctx.lineWidth = 1.2;
+        ctx.strokeRect(leftX + 0.5, y + 0.5, stackW - 1, plateH - 1);
+
+        // رقم الوزن
+        ctx.fillStyle = kg === 100 ? '#FFD700' : '#B8B8B8';
+        ctx.font = `700 ${Math.max(9, plateH - 6)}px Cairo, sans-serif`;
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(`${kg} كغ`, leftX + stackW - 10, y + plateH * 0.5);
+
+        // مسمار اختيار أصفر على 100 كغ (آخر صفيحة i = 19)
+        if (i === PLATE_COUNT - 1) {
+          ctx.fillStyle = '#FFD700';
+          ctx.fillRect(leftX - 24, y + 2, 28, plateH - 4);
+          ctx.fillStyle = '#000000';
+          ctx.fillRect(leftX - 30, y + 4, 8, plateH - 8);
+        }
+      }
+
+      // رسم غبار الطبشور والشرار
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += p.spark ? 0.22 : 0.04;
+        p.alpha -= p.decay;
+        if (p.alpha <= 0) {
+          particles.splice(i, 1);
+          continue;
+        }
+        ctx.save();
+        ctx.globalAlpha = p.alpha;
+        ctx.fillStyle = p.spark ? '#FF6B1A' : '#E5E7EB';
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      ctx.restore();
+      requestAnimationFrame(drawStack);
+    }
+
+    requestAnimationFrame(drawStack);
+  </script>
+</body>
+</html>

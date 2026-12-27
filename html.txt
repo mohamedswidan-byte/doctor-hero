@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>مكتبة التمارين - فيديو مباشر</title>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Cairo', sans-serif;
+      background: #0f172a;
+      color: #f8fafc;
+      padding: 24px;
+    }
+    .container { max-width: 1050px; margin: 0 auto; }
+    .box {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 12px;
+      padding: 20px;
+      margin-bottom: 24px;
+    }
+    h1 { color: #38bdf8; margin-bottom: 6px; }
+    .hint { color: #94a3b8; font-size: 0.9rem; margin-bottom: 16px; }
+    .grid-form {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 12px;
+    }
+    input, select, button {
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid #334155;
+      font-family: 'Cairo', sans-serif;
+    }
+    input, select { background: #0f172a; color: #f8fafc; }
+    button {
+      background: #38bdf8;
+      color: #0f172a;
+      font-weight: 700;
+      cursor: pointer;
+      margin-top: 14px;
+    }
+    .cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+      gap: 18px;
+    }
+    .card {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 12px;
+      overflow: hidden;
+    }
+    video { width: 100%; height: 210px; background: #000; object-fit: cover; }
+    .card-body { padding: 14px; }
+    .tag {
+      display: inline-block;
+      background: rgba(56, 189, 248, 0.15);
+      color: #38bdf8;
+      padding: 2px 10px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      margin-bottom: 8px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="box">
+      <h1>💪 إضافة تمرين بفيديو مباشر (بدون يوتيوب)</h1>
+      <p class="hint">ملاحظة: اختيار ملف من الموبايل يعرضه فوراً في هذه الجلسة (لأن المتصفح لا يحفظ ملفات الفيديو الكبيرة في التخزين المحلي للأبد).</p>
+      <div class="grid-form">
+        <input type="text" id="title" placeholder="اسم التمرين (مثال: Arnold Press)">
+        <select id="category">
+          <option value="push">Push (دفع)</option>
+          <option value="pull">Pull (سحب)</option>
+          <option value="legs">Legs (أرجل)</option>
+        </select>
+        <input type="file" id="videoFile" accept="video/*">
+        <input type="text" id="notes" placeholder="ملاحظات (جولات × تكرارات)">
+      </div>
+      <button onclick="addLocalWorkout()">إضافة الفيديو</button>
+    </div>
+
+    <div class="cards" id="cards"></div>
+  </div>
+
+  <script>
+    const names = { push: 'Push (دفع)', pull: 'Pull (سحب)', legs: 'Legs (أرجل)' };
+
+    function addLocalWorkout() {
+      const title = document.getElementById('title').value.trim();
+      const category = document.getElementById('category').value;
+      const notes = document.getElementById('notes').value.trim() || 'بدون ملاحظات.';
+      const fileInput = document.getElementById('videoFile');
+      const file = fileInput.files[0];
+
+      if (!title || !file) {
+        alert('اختر اسم التمرين وملف فيديو من جهازك.');
+        return;
+      }
+
+      const videoUrl = URL.createObjectURL(file);
+      const card = document.createElement('div');
+      card.className = 'card';
+      card.innerHTML = `
+        <video src="${videoUrl}" controls playsinline></video>
+        <div class="card-body">
+          <span class="tag">${names[category]}</span>
+          <h3>${title}</h3>
+          <p>${notes}</p>
+        </div>
+      `;
+      document.getElementById('cards').prepend(card);
+
+      document.getElementById('title').value = '';
+      document.getElementById('notes').value = '';
+      fileInput.value = '';
+    }
+  </script>
+</body>
+</html>
